@@ -131,8 +131,8 @@ let currentBooks = [];
                 ${when ? `<span class="text-[10px] text-mistral-stone block mt-1">Son dinlenme: ${when}</span>` : ''}
               </div>
               <div class="pt-2 border-t border-mistral-hairline flex items-center justify-between gap-2">
-                <button onclick="resumeFromLibrary(${idx})" class="px-3 py-1.5 rounded-md bg-mistral-orange hover:bg-mistral-orange-deep text-white text-xs font-semibold transition">▶ Devam Et</button>
-                <button onclick="removeFromLibrary(${idx})" class="text-xs text-rose-500 hover:text-rose-600 hover:underline transition">Kaldır</button>
+                <button data-vibe-onclick="resumeFromLibrary|t:idx" class="px-3 py-1.5 rounded-md bg-mistral-orange hover:bg-mistral-orange-deep text-white text-xs font-semibold transition">▶ Devam Et</button>
+                <button data-vibe-onclick="removeFromLibrary|t:idx" class="text-xs text-rose-500 hover:text-rose-600 hover:underline transition">Kaldır</button>
               </div>
             </div>`;
           }).join('');
@@ -225,7 +225,7 @@ let currentBooks = [];
             renderBooks(currentBooks);
           } catch(err) {
             console.error('loadAudiobooks error:', err);
-            loading.innerHTML = '<span class="text-rose-500 font-medium text-sm">Sesli kitaplar yüklenemedi: ' + err.message + '</span>';
+            loading.innerHTML.textContent = "İşlem başarısız: " + err.message;
           }
         }
 
@@ -270,7 +270,7 @@ let currentBooks = [];
 
               <div class="pt-3 border-t border-mistral-hairline flex items-center justify-center gap-2">
                 <button 
-                  onclick="selectAndPlayBookByIdx(${idx})"
+                  data-vibe-onclick="selectAndPlayBookByIdx|t:idx"
                   class="w-full py-2.5 px-3 rounded-md bg-mistral-orange hover:bg-mistral-orange-deep text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer">
                   <span>▶</span> Dinle
                 </button>
@@ -486,7 +486,7 @@ let currentBooks = [];
           box.innerHTML = activeBook.tracks.map((t, idx) => {
             const active = (idx === currentTrackIndex);
             return `
-              <div onclick="playTrack(${idx})" class="p-2 rounded-lg cursor-pointer flex items-center justify-between text-xs transition ${active ? 'bg-orange-50 border border-orange-300' : 'bg-mistral-cream-light hover:bg-mistral-cream border border-mistral-hairline'}">
+              <div data-vibe-onclick="playTrack|t:idx" class="p-2 rounded-lg cursor-pointer flex items-center justify-between text-xs transition ${active ? 'bg-orange-50 border border-orange-300' : 'bg-mistral-cream-light hover:bg-mistral-cream border border-mistral-hairline'}">
                 <div class="flex items-center gap-2 truncate">
                   <span class="${active ? 'text-orange-600 font-bold' : 'text-mistral-stone'}">${active ? '▶' : (idx + 1)}</span>
                   <span class="font-medium text-mistral-ink truncate">${t.title}</span>

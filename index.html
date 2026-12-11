@@ -51,7 +51,7 @@
         <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
           <button 
             type="button" 
-            onclick="toggleAudioPlay()" 
+            data-vibe-onclick="toggleAudioPlay" 
             id="btn-dock-play" 
             class="px-5 py-2.5 rounded-md bg-mistral-orange hover:bg-mistral-orange-deep text-white font-medium text-xs transition shadow-xs flex items-center gap-2 cursor-pointer">
             <span id="dock-play-icon">▶</span>
@@ -66,7 +66,7 @@
       <div id="player-panel" class="hidden p-6 rounded-2xl bg-white border border-mistral-hairline shadow-md mb-8 space-y-4">
         <!-- İlerleme Çubuğu (Seekable) -->
         <div class="space-y-1.5">
-          <input type="range" id="seek-bar" min="0" max="1000" value="0" step="1" class="w-full accent-orange-600 cursor-pointer" oninput="seekTo(this.value)">
+          <input type="range" id="seek-bar" min="0" max="1000" value="0" step="1" class="w-full accent-orange-600 cursor-pointer" data-vibe-oninput="seekTo|$el.value">
           <div class="flex items-center justify-between text-[11px] text-mistral-slate font-mono">
             <span id="time-current">0:00</span>
             <span id="track-progress-label" class="font-bold text-mistral-ink"></span>
@@ -76,18 +76,18 @@
 
         <!-- Kontrol Butonları -->
         <div class="flex flex-wrap items-center justify-center gap-2">
-          <button onclick="prevTrack()" id="btn-prev-track" class="px-3 py-2 rounded-lg bg-white hover:bg-mistral-cream border border-mistral-hairline text-mistral-ink font-bold text-sm transition cursor-pointer" title="Önceki Bölüm"><svg class="w-4 h-4 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg></button>
-          <button onclick="skipBackward()" class="px-3 py-2 rounded-lg bg-white hover:bg-mistral-cream border border-mistral-hairline text-mistral-ink font-bold text-xs transition cursor-pointer" title="10 saniye geri">10s</button>
-          <button onclick="toggleAudioPlay()" id="btn-panel-play" class="px-6 py-2.5 rounded-lg bg-mistral-orange hover:bg-mistral-orange-deep text-white font-bold text-sm transition shadow cursor-pointer">▶</button>
-          <button onclick="skipForward()" class="px-3 py-2 rounded-lg bg-white hover:bg-mistral-cream border border-mistral-hairline text-mistral-ink font-bold text-xs transition cursor-pointer" title="10 saniye ileri">10s </button>
-          <button onclick="nextTrack()" id="btn-next-track" class="px-3 py-2 rounded-lg bg-white hover:bg-mistral-cream border border-mistral-hairline text-mistral-ink font-bold text-sm transition cursor-pointer" title="Sonraki Bölüm"><svg class="w-4 h-4 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg></button>
+          <button data-vibe-onclick="prevTrack" id="btn-prev-track" class="px-3 py-2 rounded-lg bg-white hover:bg-mistral-cream border border-mistral-hairline text-mistral-ink font-bold text-sm transition cursor-pointer" title="Önceki Bölüm"><svg class="w-4 h-4 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg></button>
+          <button data-vibe-onclick="skipBackward" class="px-3 py-2 rounded-lg bg-white hover:bg-mistral-cream border border-mistral-hairline text-mistral-ink font-bold text-xs transition cursor-pointer" title="10 saniye geri">10s</button>
+          <button data-vibe-onclick="toggleAudioPlay" id="btn-panel-play" class="px-6 py-2.5 rounded-lg bg-mistral-orange hover:bg-mistral-orange-deep text-white font-bold text-sm transition shadow cursor-pointer">▶</button>
+          <button data-vibe-onclick="skipForward" class="px-3 py-2 rounded-lg bg-white hover:bg-mistral-cream border border-mistral-hairline text-mistral-ink font-bold text-xs transition cursor-pointer" title="10 saniye ileri">10s </button>
+          <button data-vibe-onclick="nextTrack" id="btn-next-track" class="px-3 py-2 rounded-lg bg-white hover:bg-mistral-cream border border-mistral-hairline text-mistral-ink font-bold text-sm transition cursor-pointer" title="Sonraki Bölüm"><svg class="w-4 h-4 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg></button>
         </div>
 
         <!-- Hız ve Ses Kontrolleri -->
         <div class="flex flex-wrap items-center justify-between gap-3 text-xs pt-2 border-t border-mistral-hairline">
           <div class="flex items-center gap-2">
             <span class="text-mistral-slate font-medium">Hız:</span>
-            <select id="playback-rate" onchange="setPlaybackRate(this.value)" class="px-2 py-1 rounded-lg bg-white border border-mistral-hairline text-mistral-ink font-bold focus:outline-none cursor-pointer">
+            <select id="playback-rate" data-vibe-onchange="setPlaybackRate|$el.value" class="px-2 py-1 rounded-lg bg-white border border-mistral-hairline text-mistral-ink font-bold focus:outline-none cursor-pointer">
               <option value="0.75">0.75x</option>
               <option value="1" selected>1x</option>
               <option value="1.25">1.25x</option>
@@ -96,8 +96,8 @@
             </select>
           </div>
           <div class="flex items-center gap-2 flex-1 max-w-[240px]">
-            <button onclick="toggleMute()" id="btn-mute" class="text-mistral-ink hover:text-mistral-orange transition text-base cursor-pointer" title="Sessize Al"><svg class="w-4 h-4 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></button>
-            <input type="range" id="volume-bar" min="0" max="1" step="0.05" value="1" class="flex-1 accent-orange-600 cursor-pointer" oninput="setVolume(this.value)">
+            <button data-vibe-onclick="toggleMute" id="btn-mute" class="text-mistral-ink hover:text-mistral-orange transition text-base cursor-pointer" title="Sessize Al"><svg class="w-4 h-4 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></button>
+            <input type="range" id="volume-bar" min="0" max="1" step="0.05" value="1" class="flex-1 accent-orange-600 cursor-pointer" data-vibe-oninput="setVolume|$el.value">
           </div>
           <span class="text-[10px] text-mistral-stone hidden sm:inline" id="progress-sync-note">Kaldığınız yer otomatik kaydedilir</span>
         </div>
@@ -133,13 +133,13 @@
               type="text" 
               id="search-book" 
               placeholder="Eser veya yazar adı arayın (örn: Monte Cristo, Sherlock Holmes, Dracula, Pride)..." 
-              onkeydown="if(event.key==='Enter') loadAudiobooks()"
+              data-vibe-onkeydown="enter|loadAudiobooks"
               class="w-full pl-10 pr-4 py-2.5 rounded-lg bg-white border border-mistral-hairline text-sm text-mistral-ink placeholder:text-mistral-stone focus:outline-none focus:border-mistral-orange transition">
             <span class="absolute left-3.5 top-3 text-mistral-stone text-sm"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
           </div>
           <button 
             type="button" 
-            onclick="loadAudiobooks()" 
+            data-vibe-onclick="loadAudiobooks" 
             class="px-5 py-2.5 rounded-md bg-mistral-orange hover:bg-mistral-orange-deep text-white text-xs font-medium transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer">
             <span>Sesli Kitap Bul</span> &rarr;
           </button>
@@ -148,11 +148,11 @@
         <!-- Hızlı Eserler -->
         <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-mistral-hairline text-xs">
           <span class="text-mistral-stone font-medium mr-1">Örnek Başyapıtlar:</span>
-          <button onclick="quickSearch('Sherlock Holmes')" class="px-2.5 py-1 rounded-md text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep transition">‍Sherlock Holmes</button>
-          <button onclick="quickSearch('Dracula')" class="px-2.5 py-1 rounded-md text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep transition">Dracula</button>
-          <button onclick="quickSearch('Monte Cristo')" class="px-2.5 py-1 rounded-md text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep transition">Monte Cristo</button>
-          <button onclick="quickSearch('Frankenstein')" class="px-2.5 py-1 rounded-md text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep transition">Frankenstein</button>
-          <button onclick="quickSearch('Alice in Wonderland')" class="px-2.5 py-1 rounded-md text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep transition">Alice in Wonderland</button>
+          <button data-vibe-onclick="quickSearch|s:U2hlcmxvY2sgSG9sbWVz" class="px-2.5 py-1 rounded-md text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep transition">‍Sherlock Holmes</button>
+          <button data-vibe-onclick="quickSearch|s:RHJhY3VsYQ==" class="px-2.5 py-1 rounded-md text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep transition">Dracula</button>
+          <button data-vibe-onclick="quickSearch|s:TW9udGUgQ3Jpc3Rv" class="px-2.5 py-1 rounded-md text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep transition">Monte Cristo</button>
+          <button data-vibe-onclick="quickSearch|s:RnJhbmtlbnN0ZWlu" class="px-2.5 py-1 rounded-md text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep transition">Frankenstein</button>
+          <button data-vibe-onclick="quickSearch|s:QWxpY2UgaW4gV29uZGVybGFuZA==" class="px-2.5 py-1 rounded-md text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep transition">Alice in Wonderland</button>
         </div>
       </div>
 

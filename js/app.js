@@ -13,11 +13,68 @@ let currentBooks = [];
         let currentTrackIndex = 0;
         let isSeeking = false;
         const player = document.getElementById('audiobook-player');
-        // 7. Dinleme İlerlemesi (Veritabanı — user_audio_progress tablosu)
-        // Kullanıcı kimliği sunucu tarafında vibe_token çerezinden çözülür (getUserIdFromReq).
-        // Kural: monorepoda localStorage kullanılmaz; ilerleme yalnızca veritabanında tutulur.
+        function isSeslikitapStandalone() {
+          if (typeof window !== 'undefined' && window.__VIBE_STANDALONE__ === true) return true;
+          if (typeof window !== 'undefined' && window.VibeRuntime && window.VibeRuntime.isStandalone === true) return true;
+          try {
+            const h = (window.location && window.location.hostname) || '';
+            const p = (window.location && window.location.protocol) || '';
+            return p === 'file:' || h.endsWith('.github.io');
+          } catch (_) { return false; }
+        }
+        const AUDIO_STORAGE_APP_ID = 'seslikitap';
+        const AUDIO_STORAGE_KEY = 'library';
+        const AUDIO_LOCAL_KEY = 'vibe_sa:seslikitap:library';
+
+        async function readStandaloneLibrary() {
+          try {
+            if (window.VibeRuntime && window.VibeRuntime.storage && typeof window.VibeRuntime.storage.get === 'function') {
+              const data = await window.VibeRuntime.storage.get(AUDIO_STORAGE_APP_ID, AUDIO_STORAGE_KEY);
+              if (Array.isArray(data)) return data;
+            }
+            const raw = localStorage.getItem(AUDIO_LOCAL_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+          } catch (_) {
+            return [];
+          }
+        }
+
+        async function writeStandaloneLibrary(list) {
+          try {
+            if (window.VibeRuntime && window.VibeRuntime.storage && typeof window.VibeRuntime.storage.set === 'function') {
+              return Boolean(await window.VibeRuntime.storage.set(AUDIO_STORAGE_APP_ID, AUDIO_STORAGE_KEY, list));
+            }
+            localStorage.setItem(AUDIO_LOCAL_KEY, JSON.stringify(list));
+            return true;
+          } catch (_) {
+            return false;
+          }
+        }
+
+        // 7. Dinleme İlerlemesi (Monorepo: Veritabanı / Standalone: VibeRuntime.storage / localStorage)
         async function saveProgress() {
           if (!activeBook || !activeBook.id) return;
+          if (isSeslikitapStandalone()) {
+            const list = await readStandaloneLibrary();
+            const entry = {
+              bookId: String(activeBook.id),
+              trackIndex: currentTrackIndex,
+              positionSec: Math.floor(player.currentTime || 0),
+              bookTitle: activeBook.title,
+              authors: activeBook.authors,
+              updatedAt: new Date().toISOString()
+            };
+            const filtered = list.filter(x => x && x.bookId !== entry.bookId);
+            filtered.unshift(entry);
+            const ok = await writeStandaloneLibrary(filtered.slice(0, 100));
+            if (ok) {
+              libraryAuthenticated = true;
+              libraryCache = filtered.slice(0, 100);
+              renderMyLibrary();
+            }
+            return;
+          }
           try {
             const res = await fetch('/api/seslikitap/progress', {
               method: 'POST',
@@ -38,8 +95,13 @@ let currentBooks = [];
           } catch(e) {}
         }
 
-        // Kaldığı yeri getir (veritabanı)
+        // Kaldığı yeri getir (Monorepo: DB / Standalone: localStorage)
         async function getSavedProgress(bookId) {
+          if (isSeslikitapStandalone()) {
+            const list = await readStandaloneLibrary();
+            const found = list.find(x => x && x.bookId === bookId);
+            return found ? { trackIndex: found.trackIndex || 0, positionSec: found.positionSec || 0, source: 'local' } : null;
+          }
           try {
             const res = await fetch('/api/seslikitap/progress?bookId=' + encodeURIComponent(bookId), { credentials: 'include' });
             if (res.ok) {
@@ -65,6 +127,12 @@ let currentBooks = [];
         }
 
         async function loadMyLibrary() {
+          if (isSeslikitapStandalone()) {
+            libraryCache = await readStandaloneLibrary();
+            libraryAuthenticated = true;
+            renderMyLibrary();
+            return;
+          }
           try {
             const res = await fetch('/api/seslikitap/library', { credentials: 'include' });
             if (res.ok) {
@@ -108,13 +176,13 @@ let currentBooks = [];
 
           if (!libraryAuthenticated || libraryCache.length === 0) {
             section.classList.add('hidden');
-            grid.innerHTML = '';
+            grid.replaceChildren();
             return;
           }
           section.classList.remove('hidden');
           count.innerText = String(libraryCache.length);
 
-          grid.innerHTML = libraryCache.map((p, idx) => {
+          window.vibeSetHTML(grid, libraryCache.map((p, idx) => {
             const trackNo = (p.trackIndex || 0) + 1;
             const pos = formatTime(p.positionSec || 0);
             const when = p.updatedAt ? new Date(p.updatedAt).toLocaleDateString('tr-TR') : '';
@@ -128,14 +196,14 @@ let currentBooks = [];
                 </div>
                 <h3 class="text-sm font-bold text-mistral-ink leading-snug mb-0.5">${escapeHtml(p.bookTitle || p.bookId)}</h3>
                 <span class="text-xs text-mistral-slate block truncate">${escapeHtml(p.authors || 'Bilinmiyor')}</span>
-                ${when ? `<span class="text-[10px] text-mistral-stone block mt-1">Son dinlenme: ${when}</span>` : ''}
+                ${when ? `<span class="text-[10px] text-mistral-stone block mt-1">Son dinlenme: ${escapeHtml(when)}</span>` : ''}
               </div>
               <div class="pt-2 border-t border-mistral-hairline flex items-center justify-between gap-2">
-                <button data-vibe-onclick="resumeFromLibrary|t:idx" class="px-3 py-1.5 rounded-md bg-mistral-orange hover:bg-mistral-orange-deep text-white text-xs font-semibold transition">▶ Devam Et</button>
-                <button data-vibe-onclick="removeFromLibrary|t:idx" class="text-xs text-rose-500 hover:text-rose-600 hover:underline transition">Kaldır</button>
+                <button data-vibe-onclick="resumeFromLibrary|n:${idx}" class="px-3 py-1.5 rounded-md bg-mistral-orange hover:bg-mistral-orange-deep text-white text-xs font-semibold transition">▶ Devam Et</button>
+                <button data-vibe-onclick="removeFromLibrary|n:${idx}" class="text-xs text-rose-500 hover:text-rose-600 hover:underline transition">Kaldır</button>
               </div>
             </div>`;
-          }).join('');
+          }).join(''));
         }
 
         async function resumeFromLibrary(idx) {
@@ -161,7 +229,15 @@ let currentBooks = [];
         async function removeFromLibrary(idx) {
           const p = libraryCache[idx];
           if (!p) return;
-          if (!confirm('"' + (p.bookTitle || p.bookId) + '" kitaplığından kaldırılsın mı?')) return;
+          if (!(await window.VibeRuntime.confirm('"' + (p.bookTitle || p.bookId) + '" kitaplığından kaldırılsın mı?', { title: 'Kitaplıktan Kaldır', confirmLabel: 'Kaldır' }))) return;
+          if (isSeslikitapStandalone()) {
+            const next = libraryCache.filter((_, i) => i !== idx);
+            if (await writeStandaloneLibrary(next)) {
+              libraryCache = next;
+              renderMyLibrary();
+            }
+            return;
+          }
           try {
             const res = await fetch('/api/seslikitap/progress?bookId=' + encodeURIComponent(p.bookId), { method: 'DELETE', credentials: 'include' });
             if (res.ok) {
@@ -225,7 +301,7 @@ let currentBooks = [];
             renderBooks(currentBooks);
           } catch(err) {
             console.error('loadAudiobooks error:', err);
-            loading.innerHTML.textContent = "İşlem başarısız: " + err.message;
+            loading.textContent = "İşlem başarısız: " + err.message;
           }
         }
 
@@ -246,11 +322,11 @@ let currentBooks = [];
         function renderBooks(list) {
           const grid = document.getElementById('books-grid');
           if (list.length === 0) {
-            grid.innerHTML = '<div class="col-span-full py-12 text-center text-mistral-stone font-medium text-sm">Aramanıza uygun sesli kitap bulunamadı.</div>';
+            window.vibeSetHTML(grid, '<div class="col-span-full py-12 text-center text-mistral-stone font-medium text-sm">Aramanıza uygun sesli kitap bulunamadı.</div>');
             return;
           }
 
-          grid.innerHTML = list.map((b, idx) => `
+          window.vibeSetHTML(grid, list.map((b, idx) => `
             <div class="p-6 rounded-xl bg-white border border-mistral-hairline hover:border-mistral-orange/40 hover:shadow-md transition duration-200 flex flex-col justify-between group">
               <div>
                 <div class="flex items-center justify-between mb-3">
@@ -260,23 +336,23 @@ let currentBooks = [];
                   </span>
                 </div>
                 <h3 class="text-lg font-bold font-editorial text-mistral-ink group-hover:text-mistral-orange transition truncate mb-1">
-                  ${b.title}
+                  ${escapeHtml(b.title)}
                 </h3>
-                <span class="text-xs font-semibold text-mistral-slate block mb-2">${b.authors}</span>
+                <span class="text-xs font-semibold text-mistral-slate block mb-2">${escapeHtml(b.authors)}</span>
                 <p class="text-xs text-mistral-slate line-clamp-3 leading-relaxed mb-4">
-                  ${b.description}
+                  ${escapeHtml(b.description)}
                 </p>
               </div>
 
               <div class="pt-3 border-t border-mistral-hairline flex items-center justify-center gap-2">
                 <button 
-                  data-vibe-onclick="selectAndPlayBookByIdx|t:idx"
+                  data-vibe-onclick="selectAndPlayBookByIdx|n:${idx}"
                   class="w-full py-2.5 px-3 rounded-md bg-mistral-orange hover:bg-mistral-orange-deep text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer">
                   <span>▶</span> Dinle
                 </button>
               </div>
             </div>
-          `).join('');
+          `).join(''));
         }
 
         function selectAndPlayBookByIdx(idx) {
@@ -338,7 +414,7 @@ let currentBooks = [];
               return;
             }
             const src = saved.source === 'db' ? 'hesabınızdan' : 'cihazınızdan';
-            const resume = confirm('Bu kitabı daha önce dinlemiştiniz (' + src + '):\n\nBölüm ' + (tIdx + 1) + ', ' + formatTime(saved.positionSec) + ' pozisyonundan devam edilsin mi?\n\n(Tamam = Kaldığım yerden devam / İptal = Baştan başla)');
+            const resume = await window.VibeRuntime.confirm('Bu kitabı daha önce dinlemiştiniz (' + src + '): Bölüm ' + (tIdx + 1) + ', ' + formatTime(saved.positionSec) + ' pozisyonundan devam edilsin mi?', { title: 'Kaldığın Yerden Devam Et', confirmLabel: 'Devam Et', cancelLabel: 'Baştan Başla', destructive: false });
             if (resume) {
               playTrack(tIdx, saved.positionSec);
               return;
@@ -369,7 +445,7 @@ let currentBooks = [];
             if (panelPlay) panelPlay.innerText = '▶';
           });
 
-          document.getElementById('dock-play-icon').innerText = '';
+          document.getElementById('dock-play-icon').innerText = '⏸';
           document.getElementById('dock-play-text').innerText = 'Duraklat';
           document.getElementById('dock-status').innerText = 'ŞİMDİ ÇALIYOR';
           document.getElementById('dock-author').innerText = activeBook.authors +
@@ -377,7 +453,7 @@ let currentBooks = [];
             (t.length ? ' • ' + t.length : '');
 
           const panelPlay = document.getElementById('btn-panel-play');
-          if (panelPlay) panelPlay.innerText = '';
+          if (panelPlay) panelPlay.innerText = '⏸';
 
           updateTrackProgressLabel();
           renderTrackList();
@@ -474,7 +550,7 @@ let currentBooks = [];
 
         function updateMuteIcon() {
           const btn = document.getElementById('btn-mute');
-          if (btn) btn.innerHTML = (player.muted || player.volume === 0) ? '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>' : '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+          if (btn) window.vibeSetHTML(btn, (player.muted || player.volume === 0) ? '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>' : '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>');
         }
 
         function renderTrackList() {
@@ -483,18 +559,18 @@ let currentBooks = [];
 
           document.getElementById('track-count').innerText = activeBook.tracks.length;
 
-          box.innerHTML = activeBook.tracks.map((t, idx) => {
+          window.vibeSetHTML(box, activeBook.tracks.map((t, idx) => {
             const active = (idx === currentTrackIndex);
             return `
-              <div data-vibe-onclick="playTrack|t:idx" class="p-2 rounded-lg cursor-pointer flex items-center justify-between text-xs transition ${active ? 'bg-orange-50 border border-orange-300' : 'bg-mistral-cream-light hover:bg-mistral-cream border border-mistral-hairline'}">
+              <div data-vibe-onclick="playTrack|n:${idx}" class="p-2 rounded-lg cursor-pointer flex items-center justify-between text-xs transition ${active ? 'bg-orange-50 border border-orange-300' : 'bg-mistral-cream-light hover:bg-mistral-cream border border-mistral-hairline'}">
                 <div class="flex items-center gap-2 truncate">
                   <span class="${active ? 'text-orange-600 font-bold' : 'text-mistral-stone'}">${active ? '▶' : (idx + 1)}</span>
-                  <span class="font-medium text-mistral-ink truncate">${t.title}</span>
+                  <span class="font-medium text-mistral-ink truncate">${escapeHtml(t.title)}</span>
                 </div>
-                <span class="text-mistral-slate font-mono text-[10px] shrink-0">${t.length || ''}</span>
+                <span class="text-mistral-slate font-mono text-[10px] shrink-0">${escapeHtml(t.length || '')}</span>
               </div>
             `;
-          }).join('');
+          }).join(''));
         }
 
         function updateTrackButtons() {
@@ -580,11 +656,11 @@ let currentBooks = [];
         });
 
         player.addEventListener('play', () => {
-          document.getElementById('dock-play-icon').innerText = '';
+          document.getElementById('dock-play-icon').innerText = '⏸';
           document.getElementById('dock-play-text').innerText = 'Duraklat';
           document.getElementById('dock-status').innerText = 'ŞİMDİ ÇALIYOR';
           const panelPlay = document.getElementById('btn-panel-play');
-          if (panelPlay) panelPlay.innerText = '';
+          if (panelPlay) panelPlay.innerText = '⏸';
         });
 
         player.addEventListener('pause', () => {
